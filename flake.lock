@@ -3,16 +3,16 @@
     "lich-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795029877,
-        "narHash": "sha256-qVhH+ivNQkXIAKAXTZ+9yDp4n7ezbM5irMfxUnq0t40=",
-        "ref": "refs/tags/v5.25.0",
-        "rev": "b3678bc2b1252f4c13c2926142b8201534bb41d5",
+        "lastModified": 1796247312,
+        "narHash": "sha256-XGtAhv3Fvc4jYfnrTyDCay5g1Cr5GqgHexr9+383bIM=",
+        "ref": "refs/tags/v5.25.1",
+        "rev": "325bed07d1e5a91238b6deb5b75cc1d054adbd1f",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/elanthia-online/lich-5"
       },
       "original": {
-        "ref": "refs/tags/v5.25.0",
+        "ref": "refs/tags/v5.25.1",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/elanthia-online/lich-5"
@@ -20,11 +20,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1793225069,
-        "narHash": "sha256-sx1f99WGrDfJ83KKuQrqGPmot0rnDgmpLJDzpU2oHQQ=",
+        "lastModified": 1796122893,
+        "narHash": "sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e62746b0b472753ef019baceab6f1e2e52014980",
+        "rev": "0239e8531fa85b5e6c75eb4bac462c20a9aae230",
         "type": "github"
       },
       "original": {

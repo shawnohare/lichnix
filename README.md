@@ -11,9 +11,9 @@ version managers.
 Targets:
 
 - Apple Silicon macOS (`aarch64-darwin`)
-- Ruby 4.0.9
+- Ruby 4.0.10
 - Native GTK dependencies so script config GUIs can activate
-- Lich v5.25.0
+- Lich v5.25.1
 
 WARNING: Interfaces and overarching goals are still under revision.
 
@@ -311,7 +311,12 @@ Run this helper from any directory. The script contains detailed comments
 describing its commands and the files it changes.
 
 1. Update the version of Lich in `flake.nix`.
-2. [`bin/update-lich-dependencies`](bin/update-lich-dependencies) handles a Lich
+2. If the version of Ruby has been udated, run
+   ```sh
+   nix flake update nixpkgs
+   nix develop .#gem-tools --command ruby --version
+   ```
+3. [`bin/update-lich-dependencies`](bin/update-lich-dependencies) handles a Lich
   release bump. It updates the Lich input lock, regenerates `gemset.nix`
   from the pinned upstream Gemfile and Gemfile.lock, builds the packaged launchers and
   development gems, and runs all flake checks. Gem versions follow upstream's
@@ -323,15 +328,6 @@ If Saga uses a Nix profile instead of `result`, upgrade that profile separately.
 
 To verify the runtime without updating dependencies, run `nix build .#packaged`,
 `nix build --no-link .#lich-development-gems`, and `nix flake check` from the repository.
-
-The Gemfile and Gemfile.lock come directly from the pinned Lich source in the
-Nix store. The input uses a Git checkout because upstream marks Gemfile.lock
-as `export-ignore`, omitting it from GitHub source archives. Only the generated
-`nix/gems/gemset.nix` is committed here: Nix still needs this metadata to fetch
-and build gems reproducibly. Group membership comes from that generated
-metadata; the launcher excludes `development` and `vscode`, while the
-development shell includes all groups. The flake checks verify that the
-metadata matches upstream's Gemfile and lockfile.
 
 Entering `nix develop` does not refresh metadata or switch your writable Lich
 clone. Review and commit `gemset.nix` together with `flake.nix` and `flake.lock`
