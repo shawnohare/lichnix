@@ -13,7 +13,7 @@ Targets:
 - Apple Silicon macOS (`aarch64-darwin`)
 - Ruby 4.0.10
 - Native GTK dependencies so script config GUIs can activate
-- Lich v5.25.1
+- Lich v5.26.0
 
 WARNING: Interfaces and overarching goals are still under revision.
 
