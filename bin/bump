@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: bump lich --version=x.y.z | bump lich commit"
+}
+
+die() {
+  echo "bump: $*" >&2
+  exit 1
+}
+
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  usage
+  exit 0
+fi
+if [[ $# != 2 || $1 != lich ]]; then
+  usage >&2
+  exit 2
+fi
+
+version_pattern='[0-9]+\.[0-9]+\.[0-9]+'
+if [[ $2 != commit && ! $2 =~ ^--version=($version_pattern)$ ]]; then
+  usage >&2
+  exit 2
+fi
+
+cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+current_branch=$(git branch --show-current)
+files=(flake.nix README.md flake.lock nix/gems/gemset.nix)
+
+lich_tag() {
+  sed -nE 's@.*elanthia-online/lich-5\?ref=refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)&.*@\1@p'
+}
+
+lich_remote() {
+  sed -nE '/^[[:space:]]*lich-src[[:space:]]*=[[:space:]]*\{/,/^[[:space:]]*\};/ {
+    s@^[[:space:]]*url[[:space:]]*=[[:space:]]*"git\+([^"?]+)\?ref=refs/tags/[^"]*";.*@\1@p
+  }' flake.nix
+}
+
+# Include the base commit so a recorded preparation cannot be reused after a rebase.
+preparation_id() {
+  { git rev-parse "$1" && git diff --no-ext-diff --binary "$1" -- "${files[@]}"; } |
+    git hash-object --stdin
+}
+
+if [[ $2 != commit ]]; then
+  tag=v${2#--version=}
+  branch=lich/$tag
+  key=branch.$branch.bump-prepared
+
+  upstream=$(lich_remote)
+  [[ -n $upstream && $upstream != *$'\n'* ]] ||
+    die "Cannot identify the Lich upstream Git URL in flake.nix."
+  if git ls-remote --exit-code --refs "$upstream" "refs/tags/$tag" >/dev/null; then
+    :
+  else
+    status=$?
+    [[ $status != 2 ]] || die "Lich release tag $tag does not exist at $upstream."
+    die "Could not check Lich release tag $tag at $upstream (git exit $status)."
+  fi
+
+  if [[ $current_branch != "$branch" ]]; then
+    [[ -z $(git status --porcelain --untracked-files=no) ]] ||
+      die "Commit or stash tracked changes before starting a bump."
+    git fetch origin main
+    old_tag=$(git show FETCH_HEAD:flake.nix | lich_tag)
+    [[ $old_tag != "$tag" ]] || die "origin/main already uses $tag."
+    git switch -c "$branch" FETCH_HEAD
+  fi
+
+  old_tag=$(lich_tag < flake.nix)
+  [[ $old_tag =~ ^v$version_pattern$ ]] || die "Cannot identify the Lich release tag in flake.nix."
+  if git config --local --get "$key" >/dev/null; then
+    git config --local --unset "$key"
+  fi
+  if [[ $old_tag != "$tag" ]]; then
+    # Require the README to contain the old or new tag so an interrupted edit can be retried.
+    OLD_TAG=$old_tag NEW_TAG=$tag perl -0777 -ne '
+      exit !/\b(?:\Q$ENV{OLD_TAG}\E|\Q$ENV{NEW_TAG}\E)\b/
+    ' README.md || die "Cannot find the Lich release tag in README.md."
+    OLD_TAG=$old_tag NEW_TAG=$tag perl -pi -e '
+      s/\b\Q$ENV{OLD_TAG}\E\b/$ENV{NEW_TAG}/g
+    ' README.md
+    OLD_TAG=$old_tag NEW_TAG=$tag perl -pi -e '
+      s{(elanthia-online/lich-5\?ref=refs/tags/)\Q$ENV{OLD_TAG}\E&}{${1}$ENV{NEW_TAG}&}
+    ' flake.nix
+  fi
+
+  bin/update-lich-dependencies
+  base=$(git rev-parse HEAD)
+  prepared=$(preparation_id "$base")
+  git config --local "$key" "$base $prepared"
+  echo "Verify $tag in Saga, then run bin/bump lich commit."
+  exit 0
+fi
+
+[[ $current_branch =~ ^lich/(v$version_pattern)$ ]] ||
+  die "Switch to a lich/vx.y.z bump branch first."
+tag=${BASH_REMATCH[1]}
+title="Bump lich to $tag"
+record=$(git config --local --get "branch.$current_branch.bump-prepared") ||
+  die "Run bin/bump lich --version=${tag#v} and verify in Saga first."
+read -r base prepared <<< "$record"
+actual=$(preparation_id "$base")
+[[ $actual == "$prepared" ]] ||
+  die "The release files changed since preparation. Run preparation again and verify in Saga."
+[[ $(lich_tag < flake.nix) == "$tag" ]] || die "flake.nix does not match $tag."
+
+head=$(git rev-parse HEAD)
+if [[ $head == "$base" ]]; then
+  command -v gh >/dev/null || die "Install and authenticate the GitHub CLI first."
+  git commit --only -m "$title" -- "${files[@]}"
+  head=$(git rev-parse HEAD)
+elif [[ $(git show -s --format=%P HEAD) != "$base" ||
+        $(git show -s --format=%s HEAD) != "$title" ]]; then
+  die "The branch contains unexpected commits."
+fi
+git diff --quiet HEAD -- "${files[@]}" ||
+  die "The release files differ from the bump commit."
+
+repo=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .nameWithOwner)
+pr=$(gh pr list --repo "$repo" --base main --head "$current_branch" --state all \
+  --json url,state,headRefOid,isCrossRepository \
+  --jq ".[] | select(.headRefOid == \"$head\" and (.isCrossRepository | not)) | [.state, .url] | @tsv")
+case "$pr" in
+  MERGED$'\t'*)
+    state=MERGED
+    pr=${pr#*$'\t'}
+    ;;
+  CLOSED$'\t'*) die "The pull request is closed. Reopen it before retrying." ;;
+  OPEN$'\t'*) pr=${pr#*$'\t'} ;;
+  "")
+    git push origin "HEAD:refs/heads/$current_branch"
+    pr=$(gh pr create --repo "$repo" --base main --head "$current_branch" \
+      --title "$title" --body "Updates the Lich source and packaged dependencies. Verified manually in Saga.")
+    ;;
+  *) die "Could not identify a single pull request for $current_branch." ;;
+esac
+
+if [[ ${state:-} != MERGED ]]; then
+  if ! gh pr merge "$pr" --merge --match-head-commit "$head"; then
+    gh pr merge "$pr" --merge --auto --match-head-commit "$head"
+  fi
+  state=$(gh pr view "$pr" --json state --jq .state)
+fi
+echo "Pull request $state: $pr"
+
+if [[ $state == MERGED ]]; then
+  git switch main
+  [[ $(git rev-parse "refs/heads/$current_branch") == "$head" ]] ||
+    die "The local bump branch moved. Inspect it before deleting it."
+  # GitHub confirmed the exact bump commit. Local main may still be behind.
+  git branch -D -- "$current_branch"
+fi
