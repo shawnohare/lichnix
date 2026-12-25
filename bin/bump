@@ -149,8 +149,9 @@ echo "Pull request $state: $pr"
 
 if [[ $state == MERGED ]]; then
   git switch main
+  git pull --ff-only origin main
   [[ $(git rev-parse "refs/heads/$current_branch") == "$head" ]] ||
     die "The local bump branch moved. Inspect it before deleting it."
-  # GitHub confirmed the exact bump commit. Local main may still be behind.
+  # GitHub confirmed the exact bump commit, including merges through a queue.
   git branch -D -- "$current_branch"
 fi
