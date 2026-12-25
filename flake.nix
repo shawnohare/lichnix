@@ -6,7 +6,7 @@
 
     lich-src = {
       # GitHub release archives omit Gemfile.lock via upstream's export-ignore.
-      url = "git+https://github.com/elanthia-online/lich-5?ref=refs/tags/v5.26.0&shallow=1";
+      url = "git+https://github.com/elanthia-online/lich-5?ref=refs/tags/v5.27.0&shallow=1";
       flake = false;
     };
   };

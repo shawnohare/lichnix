@@ -3,16 +3,16 @@
     "lich-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797388922,
-        "narHash": "sha256-x0Sr6R9ttRzH5SWnLYWeV1f2B9OQSGs1b2Lw+7aNdC4=",
-        "ref": "refs/tags/v5.26.0",
-        "rev": "0479eadecdc8e1ac6da7430a2d3f770920f77427",
+        "lastModified": 1798136719,
+        "narHash": "sha256-z+FrgaCVr4ZGWwVpYoxnYvJFROgtIef+pPJD/LHcgkY=",
+        "ref": "refs/tags/v5.27.0",
+        "rev": "8717e6d7892d68dc8c4ec1235335c85e01590c85",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/elanthia-online/lich-5"
       },
       "original": {
-        "ref": "refs/tags/v5.26.0",
+        "ref": "refs/tags/v5.27.0",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/elanthia-online/lich-5"
